@@ -23,6 +23,26 @@ It’s built local-first and offline-ready, so you can spin up networks on your 
   </picture>
 </a>
 
+## ✍️ My Contributions
+
+### [`fix(core): handle local-only signatures in getSignaturesForAddress before/until`](https://github.com/solana-foundation/surfpool/pull/658)
+
+Fixed a bug where `getSignaturesForAddress` returned a `-32603 Internal error` whenever the `before` or `until` pagination cursor referenced a transaction produced locally on the surfnet.
+
+**Root cause:** The local-then-remote handler forwarded the caller's config unchanged to the upstream RPC, which knows nothing about local transactions and responded with `-32020 Transaction not found`.
+
+**Fix:** Surfpool treats local transactions as strictly newer than remote ones (local-then-remote append order). That ordering invariant lets us safely translate the pagination cursor before delegating to the remote RPC:
+
+| Cursor type | Remote behavior |
+|---|---|
+| `before` = local sig | Drop `before` — all remote sigs are already older than the boundary |
+| `until` = local sig | Skip remote call entirely — all remote sigs would be excluded anyway |
+| Neither local | Forward config unchanged |
+
+The translation is extracted into a pure helper (`signatures_for_address_remote_config`) with unit tests covering each branch, and the end-to-end behavior was verified against a live `surfpool start` mainnet fork.
+
+---
+
 ## 💡 Key Features
 
 ### 🪄 Drop-in replacement for solana-test-validator
